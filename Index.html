@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Q Angel" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>SS Q Angel 품질 점검 로드맵</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; --urgent-bg:#fef2f2; --urgent-bd:#ef4444; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); padding-bottom:96px; }
+    header { position:sticky; top:0; z-index:10; background:#0f172a; color:#fff; padding:14px 16px; }
+    header h1 { margin:0; font-size:17px; }
+    header p { margin:4px 0 0; font-size:12px; color:#cbd5e1; }
+    .wrap { max-width:680px; margin:0 auto; padding:12px; }
+    .notices { display:grid; gap:8px; margin-bottom:12px; }
+    .notice { background:#fffbeb; border:1px solid #f59e0b; border-left:5px solid #f59e0b; border-radius:10px; padding:10px 12px; font-size:13px; }
+    .notice.urgent { background:var(--urgent-bg); border-color:var(--urgent-bd); border-left-color:var(--urgent-bd); }
+    .notice strong { display:block; margin-bottom:2px; font-size:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+    .meta-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+    input, select, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:14px; background:#fff; color:var(--ink); }
+    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+    .tab { padding:12px; border:1px solid var(--line); background:#fff; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; }
+    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .progress-wrap { background:#e2e8f0; border-radius:999px; height:10px; overflow:hidden; margin-top:8px; }
+    .progress-bar { background:#16a34a; height:100%; width:0%; transition:width .2s; }
+    .item { display:flex; gap:12px; align-items:flex-start; background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:8px; cursor:pointer; user-select:none; }
+    .item.done { background:#f0fdf4; border-color:#86efac; }
+    .item input[type=checkbox] { width:22px; height:22px; flex:0 0 22px; margin-top:2px; accent-color:#16a34a; }
+    .cat { font-size:14px; font-weight:700; }
+    .desc { font-size:13px; color:#334155; margin-top:3px; line-height:1.4; }
+    .footer-bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px; display:flex; gap:8px; justify-content:center; }
+    .footer-inner { width:100%; max-width:680px; display:flex; gap:8px; }
+    button.submit { flex:1; padding:14px; border:0; border-radius:10px; background:#0f172a; color:#fff; font-weight:700; font-size:15px; cursor:pointer; }
+    button.reset { padding:14px; border:1px solid var(--line); border-radius:10px; background:#fff; font-size:13px; cursor:pointer; }
+    .status { font-size:12px; color:var(--muted); text-align:center; margin-top:6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SS Q Angel 품질 점검 로드맵</h1>
+    <p>걸어다니며 확인하는 Walk-through 체크리스트 (당일 자동 초기화)</p>
+  </header>
+
+  <div class="wrap">
+    <div id="notices" class="notices"></div>
+
+    <div class="card">
+      <div class="meta-grid">
+        <div>
+          <label for="store">점포명 *</label>
+          <select id="store">
+            <option value="">점포 선택</option>
+          </select>
+        </div>
+        <div>
+          <label for="angelName">Q Angel 이름(한글/닉네임) *</label>
+          <input id="angelName" placeholder="예: 김OO" />
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button id="tabOPEN" class="tab active" onclick="setShift('OPEN')">OPEN 출근</button>
+        <button id="tabCLOSE" class="tab" onclick="setShift('CLOSE')">CLOSE (미들&마감)</button>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;font-size:13px;">
+        <span id="progressText">0 / 0 확인</span>
+        <span id="todayLabel"></span>
+      </div>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+    </div>
+
+    <div id="list"></div>
+
+    <div class="card">
+      <label for="note">특이사항 / 미확인 메모 (선택)</label>
+      <textarea id="note" rows="2" placeholder="소비기한 임박, 장비 이상, 재고 부족 등"></textarea>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="footer-bar">
+    <div class="footer-inner">
+      <button class="reset" onclick="clearChecks()">초기화</button>
+      <button class="submit" onclick="submitLog()">점검 완료 제출</button>
+    </div>
+  </div>
+
+  <script>
+    // 1) Apps Script 웹앱 배포 URL을 여기에 입력
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzPYtmP-qPUX6uH7RErFeh7Lr0DP08ueTUDC0paWfXkD0SyW3bUnp6RPkfT8wEyTsnd6w/exec';
+
+    // 2) 운영 점포 목록 (필요한 점포명을 가나다순 등으로 수정·추가하세요)
+    const STORES = [
+      '강남대로', '청담, '두타', '분당', '고양', '센트럴', '송도', '서면', '종각', '타임', '용산', '동성로', '대전둔산', '노원', '코엑스', '동탄', '홍대', '신림', '천안', '강남스퀘어', '잠실',
+      '부천', '부산센텀', 'T1', '목동', '여의도', '도곡', '김포', '대구신세계', '부산기장', '성수', 'T2랜드', '시흥', '파주', '수지', '의왕', '다산', '김해', '여주', '울산'
+    ];
+
+    // 3) 기본 체크리스트 폴백 (시트 연결 전/오프라인 시 표시)
+    const FALLBACK_ITEMS = [
+      { order:1, category:'치즈소스', open:'중탕시간 확보 & 농도(핸드블랜더 거품기), 온도&시간관리 여부 확인', close:'중탕 갯수, 중탕 급수량 & 치즈소스 상태(마감때 워머기 사용분만 남기는게 BEST)' },
+      { order:2, category:'번', open:'컬러 확인, 하절기/동절기 보관 기준 (하절기:24℃±3℃ / 동절기:21℃±3℃)', close:'번 토스터 옆에 미리 Restock 하여 히팅중인지' },
+      { order:3, category:'퍽', open:'퍽 보관 상태 (얼거나 드립이 많지 않은지), 퍽냉장고 도어 밀폐 확인, 분단위 라벨 부착 여부', close:'퍽 프렙량, 해동량, 도어 밀폐여부, 분단위 라벨 부착 여부' },
+      { order:4, category:'냉장고', open:'번/그릴/치킨/베버리지 냉장 전원 및 표시온도 확인', close:'전원 및 표시온도 확인, Restock 양' },
+      { order:5, category:'스피너', open:'행주 이물 여부 & 세척 상태', close:'피크 후 장비 & 집기류 교체 여부' },
+      { order:6, category:'우유 디스펜서', open:'스위치 & 소분량', close:'소분량' },
+      { order:7, category:'탄산 디스펜서', open:'아이스빈 세척&소독 후 얼음 채우기(이물확인)', close:'얼음 보관량(보관량이 적으면 탄산 X)' },
+      { order:8, category:'커스터드', open:'상온 방치 여부 (녹지 않게 관리) & 살얼음 및 품질', close:'제조량 & 제조 품질' },
+      { order:9, category:'레모네이드 & 스페셜에이드', open:'맛 Balance & 변질 여부 (특히 ★스페셜에이드)', close:'제조량 & 품질' },
+      { order:10, category:'아이스티', open:'제조 매뉴얼 준수 (맛, 색상)', close:'제조 매뉴얼 준수 (맛, 색상)' },
+      { order:11, category:'FIFO 프렙 소스류', open:'노즐 확인(펌핑시) & 탑라인 1/6 드레인 확인', close:'노즐 확인(펌핑시) & 탑라인 1/6 드레인 교체' },
+      { order:12, category:'프릴레터스', open:'전일 사용분 & 당일 입고 품질 확인, (번 냉장고 보관시 벽면에 붙지 않게)', close:'탑라인 바트 교체 & 사용분 품질, (번 냉장고 보관시 벽면에 붙지 않게)' },
+      { order:13, category:'토마토', open:'전일 사용분 & 당일 입고 품질 확인', close:'슬라이스 심지 여부 & 프렙량' },
+      { order:14, category:'슈레드 레터스', open:'규격(색상 포함) 및 갈변, 탈수 여부', close:'규격(색상 포함) 및 갈변, 탈수 여부 & 프렙량' },
+      { order:15, category:'양파 슬라이스', open:'규격 및 이취, 변질, 정수물 침지 여부', close:'규격 및 이취, 변질, 정수물 침지 여부' },
+      { order:16, category:'치킨 원육', open:'해동 상태 & 프렙분 이취 여부 및 소분량', close:'사용분 온도관리 여부 & 집기류 교체 여부' },
+      { order:17, category:'치킨 배터', open:'농도 및 소분량, 전일 사용분 재사용 여부, 온도&시간관리 여부', close:'적정량으로 운영중인지 (마감 전 주의)' },
+      { order:18, category:'치킨 브래더', open:'소분량 & 뚜껑 사용 여부', close:'체로 거르면서 사용중인지, 피크 이후 브래더 전체 폐기 여부' },
+      { order:19, category:'베이컨', open:'쿠킹 상태 & 제조량 & 보관', close:'피크 이후 핫윈도우 보관 여부 & 제조량' },
+      { order:20, category:'코셔솔트 & 소금후추믹스', open:'입자 규격, 소분량, 프렙분 뚜껑 여부', close:'뚜껑 교체 여부 (유증기로 막혀있는지)' },
+      { order:21, category:'핫치킨슬로', open:'코울슬로 숙성도 & 제조량 (하절기에 탑라인에서 상하기도 합니다)', close:'코울슬로 숙성도 & 제조량 (하절기에 탑라인에서 상하기도 합니다)' },
+      { order:22, category:'그리들', open:'실제 패티 제조 전 온도 & 라인 관리', close:'피크 이후 미사용 라인 온도 조절 여부' },
+      { order:23, category:'프라이어', open:'산가, 덤프대 히팅램프 이물 & 먼지 확인', close:'Pot에 부스러기 정리 & 필터링 여부' },
+      { order:24, category:'번토스터', open:'설정 온도, 벨트랩 다이얼, 벨트랩&필름 세척 상태', close:'버터 Restock, 주변 정리, 라지트레이 교체 여부' },
+      { order:25, category:'치즈소스 워머기', open:'설정 온도 & 급수량', close:'급수량 & 사용분 농도 확인 (스패츌러)' },
+      { order:26, category:'양파 튀김', open:'제조량 (쉐이킹 바트 All day 사용 금지) & 시즈닝', close:'키친타올 재사용 여부, 제조량 & 홀딩타임 경과 여부' },
+      { order:27, category:'어니언링', open:'제조량 (쉐이킹 바트 All day 사용 금지) & 시즈닝', close:'홀딩타임 경과 여부' },
+      { order:28, category:'불고기', open:'제조량 & 보관 상태 (핫윈도우에 리드 덮어 보관)', close:'제조량 & 홀딩타임 경과 여부 & 보관 상태(핫윈도우에 리드 덮어 보관)' },
+      { order:29, category:'무당근피클', open:'쪽파 규격 & 품질, 피클 물기, 드레인 사용여부', close:'쪽파 규격 & 품질, 피클 물기, 드레인 사용여부' },
+      { order:30, category:'쉬림프 쉑', open:'소스 제조&빌드업시 정량 확인 (이물 혼입 주의 등)', close:'소스 제조&빌드업시 정량 확인 (이물 혼입 주의 등)' }
+    ];
+
+    const todayKey = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    const storageKey = 'ss_qangel_' + todayKey;
+    let state = JSON.parse(localStorage.getItem(storageKey) || '{"shift":"OPEN","checks":{},"store":"","angelName":"","note":""}');
+    let items = FALLBACK_ITEMS;
+
+    // 점포 드롭다운 채우기
+    const storeEl = document.getElementById('store');
+    STORES.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      storeEl.appendChild(opt);
+    });
+
+    const nameEl = document.getElementById('angelName');
+    const noteEl = document.getElementById('note');
+    document.getElementById('todayLabel').textContent = todayKey;
+
+    storeEl.value = state.store || '';
+    nameEl.value = state.angelName || '';
+    noteEl.value = state.note || '';
+
+    storeEl.addEventListener('change', () => { state.store = storeEl.value; saveState(); });
+    nameEl.addEventListener('input', () => { state.angelName = nameEl.value; saveState(); });
+    noteEl.addEventListener('input', () => { state.note = noteEl.value; saveState(); });
+
+    function saveState() {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    }
+
+    function setShift(shift) {
+      state.shift = shift;
+      saveState();
+      renderList();
+    }
+
+    function renderNotices(notices) {
+      const box = document.getElementById('notices');
+      if (!notices || !notices.length) { box.innerHTML = ''; return; }
+      box.innerHTML = notices.map(n => `
+        <div class="notice ${n.priority === 'URGENT' ? 'urgent' : ''}">
+          <strong>${n.priority === 'URGENT' ? '🚨 ' : '📢 '}${escapeHtml(n.title)}</strong>
+          <div>${escapeHtml(n.body)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderList() {
+      const shift = state.shift || 'OPEN';
+      document.getElementById('tabOPEN').classList.toggle('active', shift === 'OPEN');
+      document.getElementById('tabCLOSE').classList.toggle('active', shift === 'CLOSE');
+
+      let done = 0;
+      document.getElementById('list').innerHTML = items.map((it, idx) => {
+        const text = shift === 'OPEN' ? it.open : it.close;
+        const key = `${shift}_${it.order}_${idx}`;
+        const checked = !!state.checks[key];
+        if (checked) done++;
+        return `
+          <div class="item ${checked ? 'done' : ''}" onclick="toggleCheck('${key}')">
+            <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); toggleCheck('${key}')" />
+            <div>
+              <div class="cat">${it.order}. ${escapeHtml(it.category)}</div>
+              <div class="desc">${escapeHtml(text)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const total = items.length;
+      document.getElementById('progressText').textContent = `${done} / ${total} 확인 (${shift})`;
+      document.getElementById('progressBar').style.width = total ? `${Math.round(done / total * 100)}%` : '0%';
+    }
+
+    function toggleCheck(key) {
+      state.checks[key] = !state.checks[key];
+      saveState();
+      renderList();
+    }
+
+    function clearChecks() {
+      if (!confirm('현재 체크 표시를 모두 지울까요?')) return;
+      state.checks = {};
+      saveState();
+      renderList();
+    }
+
+    async function submitLog() {
+      const store = storeEl.value.trim();
+      const angelName = nameEl.value.trim();
+      if (!store || !angelName) {
+        alert('점포명과 Q Angel 이름을 먼저 입력해 주세요.');
+        return;
+      }
+      if (!API_URL) {
+        alert('Apps Script API_URL이 아직 비어 있습니다. 로컬 체크만 저장되었습니다.');
+        return;
+      }
+      const shift = state.shift || 'OPEN';
+      const checkedCount = items.filter((it, idx) => state.checks[`${shift}_${it.order}_${idx}`]).length;
+      const payload = {
+        store,
+        angelName,
+        shift,
+        checkedCount,
+        totalCount: items.length,
+        note: noteEl.value.trim()
+      };
+
+      document.getElementById('status').textContent = '제출 중...';
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          body: JSON.stringify(payload)
+        });
+        document.getElementById('status').textContent = '제출 완료! Logs 시트에 기록되었습니다.';
+        alert('점검 완료가 기록되었습니다.');
+      } catch (e) {
+        document.getElementById('status').textContent = '전송 실패 — 네트워크 확인 후 다시 시도해 주세요.';
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function loadRemoteData() {
+      if (!API_URL) return;
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (data.ok) {
+          if (Array.isArray(data.notices)) renderNotices(data.notices);
+          if (Array.isArray(data.items) && data.items.length) items = data.items;
+          renderList();
+        }
+      } catch (e) {
+        document.getElementById('status').textContent = '오프라인/기본 항목으로 표시 중입니다.';
+      }
+    }
+
+    // 서비스 워커 등록
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    renderList();
+    loadRemoteData();
+  </script>
+</body>
+</html>
