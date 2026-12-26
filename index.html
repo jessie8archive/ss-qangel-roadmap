@@ -13,14 +13,15 @@
   <style>
     :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; --urgent-bg:#fef2f2; --urgent-bd:#ef4444; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); padding-bottom:96px; }
-    header { position:sticky; top:0; z-index:10; background:#0f172a; color:#fff; padding:14px 16px; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); padding-bottom:calc(104px + env(safe-area-inset-bottom)); }
+    header { position:sticky; top:0; z-index:10; background:#0f172a; color:#fff; padding:calc(14px + env(safe-area-inset-top)) 16px 14px; }
     header h1 { margin:0; font-size:17px; }
     header p { margin:4px 0 0; font-size:12px; color:#cbd5e1; }
     .wrap { max-width:680px; margin:0 auto; padding:12px; }
     .notices { display:grid; gap:8px; margin-bottom:12px; }
     .notice { background:#fffbeb; border:1px solid #f59e0b; border-left:5px solid #f59e0b; border-radius:10px; padding:10px 12px; font-size:13px; }
     .notice.urgent { background:var(--urgent-bg); border-color:var(--urgent-bd); border-left-color:var(--urgent-bd); }
+    .notice.loading { background:#f1f5f9; border-color:#cbd5e1; border-left-color:#94a3b8; color:#475569; }
     .notice strong { display:block; margin-bottom:2px; font-size:14px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
     .meta-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -36,7 +37,7 @@
     .item input[type=checkbox] { width:22px; height:22px; flex:0 0 22px; margin-top:2px; accent-color:#16a34a; }
     .cat { font-size:14px; font-weight:700; }
     .desc { font-size:13px; color:#334155; margin-top:3px; line-height:1.4; }
-    .footer-bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px; display:flex; gap:8px; justify-content:center; }
+    .footer-bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; justify-content:center; }
     .footer-inner { width:100%; max-width:680px; display:flex; gap:8px; }
     button.submit { flex:1; padding:14px; border:0; border-radius:10px; background:#0f172a; color:#fff; font-weight:700; font-size:15px; cursor:pointer; }
     button.reset { padding:14px; border:1px solid var(--line); border-radius:10px; background:#fff; font-size:13px; cursor:pointer; }
@@ -100,9 +101,9 @@
 
     // 2) 운영 점포 목록 (필요한 점포명을 가나다순 등으로 수정·추가하세요)
     const STORES = [
-  '강남대로', '청담', '두타', '분당', '고양', '센트럴', '송도', '서면', '종각', '타임', '용산', '동성로', '대전둔산', '노원', '코엑스', '동탄', '홍대', '신림', '천안', '강남스퀘어', '잠실',
-  '부천', '부산센텀', 'T1', '목동', '여의도', '도곡', '김포', '대구신세계', '부산기장', '성수', 'T2랜드', '시흥', '파주', '수지', '의왕', '다산', '김해', '여주', '울산'
-];
+      '강남대로', '청담', '두타', '분당', '고양', '센트럴', '송도', '서면', '종각', '타임', '용산', '동성로', '대전둔산', '노원', '코엑스', '동탄', '홍대', '신림', '천안', '강남스퀘어', '잠실',
+      '부천', '부산센텀', 'T1', '목동', '여의도', '도곡', '김포', '대구신세계', '부산기장', '성수', 'T2랜드', '시흥', '파주', '수지', '의왕', '다산', '김해', '여주', '울산'
+    ];
 
     // 3) 기본 체크리스트 폴백 (시트 연결 전/오프라인 시 표시)
     const FALLBACK_ITEMS = [
@@ -140,6 +141,9 @@
 
     const todayKey = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
     const storageKey = 'ss_qangel_' + todayKey;
+    const REMOTE_CACHE_KEY = 'ss_qangel_remote_cache_v1';
+    const REMOTE_CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12시간 보관 (선표시용)
+
     let state = JSON.parse(localStorage.getItem(storageKey) || '{"shift":"OPEN","checks":{},"store":"","angelName":"","note":""}');
     let items = FALLBACK_ITEMS;
 
@@ -265,18 +269,50 @@
       return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
+    function applyRemoteData(data) {
+      if (!data || !data.ok) return false;
+      if (Array.isArray(data.notices)) renderNotices(data.notices);
+      if (Array.isArray(data.items) && data.items.length) items = data.items;
+      renderList();
+      return true;
+    }
+
     async function loadRemoteData() {
       if (!API_URL) return;
+
+      // 1) 저장된 캐시가 있으면 즉시 화면에 표시
+      let hasCache = false;
       try {
-        const res = await fetch(API_URL);
+        const raw = localStorage.getItem(REMOTE_CACHE_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (cached && cached.data && (!cached.savedAt || Date.now() - cached.savedAt < REMOTE_CACHE_TTL_MS)) {
+            hasCache = applyRemoteData(cached.data);
+          }
+        }
+      } catch (e) {}
+
+      // 캐시가 없는 첫 방문일 때만 로딩 안내 표시
+      if (!hasCache) {
+        document.getElementById('notices').innerHTML = '<div class="notice loading">공지 확인 중...</div>';
+      }
+
+      // 2) 백그라운드에서 최신 데이터 받아와 갱신 및 캐시 저장
+      try {
+        const res = await fetch(API_URL, { cache: 'no-store' });
         const data = await res.json();
-        if (data.ok) {
-          if (Array.isArray(data.notices)) renderNotices(data.notices);
-          if (Array.isArray(data.items) && data.items.length) items = data.items;
-          renderList();
+        if (applyRemoteData(data)) {
+          try {
+            localStorage.setItem(REMOTE_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data }));
+          } catch (e) {}
+        } else if (!hasCache) {
+          document.getElementById('notices').innerHTML = '';
         }
       } catch (e) {
-        document.getElementById('status').textContent = '오프라인/기본 항목으로 표시 중입니다.';
+        if (!hasCache) {
+          document.getElementById('notices').innerHTML = '';
+          document.getElementById('status').textContent = '오프라인/기본 항목으로 표시 중입니다.';
+        }
       }
     }
 
