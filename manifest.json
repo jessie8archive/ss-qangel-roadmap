@@ -1,0 +1,23 @@
+{
+  "name": "SS Q Angel 품질 점검 로드맵",
+  "short_name": "Q Angel",
+  "description": "점포 오픈/미들/마감 Walk-through 품질 체크리스트",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
